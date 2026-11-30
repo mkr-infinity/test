@@ -21,12 +21,13 @@ tokens, or credentials.
 | `docs/07-clean-room-blueprint.md` | Module graph, tech choices, API/entitlement design, CI |
 | `docs/08-how-movies-load-and-play.md` | Resource aggregator pipeline, player UI, ads |
 | `docs/09-full-backend-analysis-plan.md` | Dynamic-analysis kit, phases, limits |
+| `docs/10-device-dynamic-setup.md` | Device, Frida, and mitmproxy setup steps |
 
 ## Scope
 
 - Static analysis of an APK the owner is authorized to examine.
 - The real code is packed with **ijiami**; dynamic analysis is planned on an
-  owned device and is documented in doc 9.
+  owned device and is documented in docs 9–10.
 - The clean-room target is **personal use** with the owner's own media
   library. No unlicensed content aggregation, no payment/DRM bypass, no
   region-lock bypass.
