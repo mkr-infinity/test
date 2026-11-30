@@ -41,6 +41,8 @@ repo and must never be published.
 6. [Open questions and next steps](06-open-questions.md)
 7. [Clean-room rebuild blueprint and CI](07-clean-room-blueprint.md)
 8. [How movies load, play, and show up](08-how-movies-load-and-play.md)
+9. [Full backend analysis plan](09-full-backend-analysis-plan.md)
+10. [Dynamic analysis device setup](10-device-dynamic-setup.md)
 
 ## One-paragraph summary
 
