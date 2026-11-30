@@ -1,0 +1,40 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.odex
+*.vdex
+
+# Signing and secrets
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+secrets.properties
+
+# Analysis artifacts
+dumps/
+decompiled/
+apktool-out/
+*.hprof
+*.core
+frida-*.js
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
