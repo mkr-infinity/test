@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       count:
-        description: "Optional PR count override (1-25). Leave empty for random 10-20."
+        description: "Optional PR count override (>= 1). Leave empty for random 10-20."
         required: false
         default: ""
 
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   scratch-prs:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 330
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,11 +46,11 @@ jobs:
           git config user.email "$GIT_USER_EMAIL"
 
           if [[ -n "$INPUT_COUNT" ]]; then
-            if ! [[ "$INPUT_COUNT" =~ ^[0-9]+$ ]] || (( INPUT_COUNT < 1 || INPUT_COUNT > 25 )); then
-              echo "Invalid count '$INPUT_COUNT' (must be 1-25)" >&2
+            if ! [[ "$INPUT_COUNT" =~ ^[0-9]+$ ]] || (( 10#$INPUT_COUNT < 1 )); then
+              echo "Invalid count '$INPUT_COUNT' (must be >= 1)" >&2
               exit 1
             fi
-            total="$INPUT_COUNT"
+            total=$((10#$INPUT_COUNT))
           else
             total=$(shuf -i 10-20 -n 1)
           fi
