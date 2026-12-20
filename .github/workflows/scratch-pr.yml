@@ -1,0 +1,148 @@
+name: Scratch File PR Automation
+
+on:
+  schedule:
+    # Runs once daily at 14:25 UTC (19:55 IST), spaced 10h apart from daily-pr.yml.
+    - cron: "25 14 * * *"
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Optional PR count override (1-25). Leave empty for random 10-20."
+        required: false
+        default: ""
+
+concurrency:
+  group: scratch-pr-automation
+  cancel-in-progress: false
+
+jobs:
+  scratch-prs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.PR_TOKEN }}
+          fetch-depth: 1
+
+      - name: Run scratch PR loop
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+          GIT_USER_NAME: ${{ secrets.GIT_USER_NAME }}
+          GIT_USER_EMAIL: ${{ secrets.GIT_USER_EMAIL }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_COUNT: ${{ github.event.inputs.count }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          : "${GH_TOKEN:?Missing PR_TOKEN secret}"
+          : "${GIT_USER_NAME:?Missing GIT_USER_NAME secret}"
+          : "${GIT_USER_EMAIL:?Missing GIT_USER_EMAIL secret}"
+
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+
+          if [[ -n "$INPUT_COUNT" ]]; then
+            if ! [[ "$INPUT_COUNT" =~ ^[0-9]+$ ]] || (( INPUT_COUNT < 1 || INPUT_COUNT > 25 )); then
+              echo "Invalid count '$INPUT_COUNT' (must be 1-25)" >&2
+              exit 1
+            fi
+            total="$INPUT_COUNT"
+          else
+            total=$(shuf -i 10-20 -n 1)
+          fi
+
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            initial_wait=$(shuf -i 0-1800 -n 1)
+            echo "Scheduled run: waiting ${initial_wait}s before starting ${total} PRs"
+            sleep "$initial_wait"
+          else
+            echo "Manual run: creating ${total} PR(s)"
+          fi
+
+          for ((i = 1; i <= total; i++)); do
+            git checkout main
+            git pull origin main
+            mkdir -p scratch
+
+            mapfile -t files < <(find scratch -maxdepth 1 -type f -name '*.txt' | sort)
+            file_count=${#files[@]}
+
+            if (( file_count == 0 )); then
+              op=0
+            elif (( file_count >= 6 )); then
+              op=$(shuf -i 1-2 -n 1)
+            else
+              op=$(shuf -i 0-2 -n 1)
+            fi
+
+            stamp=$(date -u +%Y%m%d-%H%M%S)
+            branch="chore/scratch-${stamp}-${i}"
+            git checkout -b "$branch"
+
+            case "$op" in
+              0)
+                target="scratch/note-${stamp}-${i}.txt"
+                printf 'created=%s run=%s iter=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RUN_ID" "$i" > "$target"
+                git add "$target"
+                commit_msg="chore: add $(basename "$target")"
+                ;;
+              1)
+                idx=$(shuf -i 0-$((file_count - 1)) -n 1)
+                target="${files[$idx]}"
+                printf 'updated=%s run=%s iter=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RUN_ID" "$i" >> "$target"
+                git add "$target"
+                commit_msg="chore: update $(basename "$target")"
+                ;;
+              2)
+                idx=$(shuf -i 0-$((file_count - 1)) -n 1)
+                target="${files[$idx]}"
+                git rm "$target"
+                commit_msg="chore: delete $(basename "$target")"
+                ;;
+            esac
+
+            git commit -m "$commit_msg"
+            git push -u origin "$branch"
+
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --title "$commit_msg" \
+              --body "Automated scratch file update (${commit_msg})."
+
+            merged=false
+            for attempt in 1 2 3; do
+              sleep 4
+              if gh pr merge "$branch" --merge --delete-branch; then
+                merged=true
+                break
+              fi
+              echo "Merge attempt ${attempt} failed for ${branch}, retrying..."
+              sleep 5
+            done
+
+            if [[ "$merged" != "true" ]]; then
+              echo "Failed to merge ${branch}" >&2
+              exit 1
+            fi
+
+            git checkout main
+            git branch -D "$branch" || true
+            git pull origin main
+
+            if (( i < total )); then
+              if [[ "$EVENT_NAME" == "schedule" ]]; then
+                gap=$(shuf -i 60-240 -n 1)
+              else
+                gap=$(shuf -i 5-15 -n 1)
+              fi
+              echo "Completed PR ${i}/${total} (${commit_msg}); sleeping ${gap}s"
+              sleep "$gap"
+            else
+              echo "Completed PR ${i}/${total} (${commit_msg})"
+            fi
+          done
