@@ -1,0 +1,125 @@
+name: Daily PR Automation
+
+on:
+  schedule:
+    # Runs once daily at 04:15 UTC (09:45 IST); initial jitter randomizes exact start time.
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Optional PR count override (1-25). Leave empty for random 10-20."
+        required: false
+        default: ""
+
+concurrency:
+  group: daily-pr-automation
+  cancel-in-progress: false
+
+jobs:
+  daily-prs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.PR_TOKEN }}
+          fetch-depth: 1
+
+      - name: Run daily PR loop
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN }}
+          GIT_USER_NAME: ${{ secrets.GIT_USER_NAME }}
+          GIT_USER_EMAIL: ${{ secrets.GIT_USER_EMAIL }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_COUNT: ${{ github.event.inputs.count }}
+        run: |
+          set -euo pipefail
+
+          : "${GH_TOKEN:?Missing PR_TOKEN secret}"
+          : "${GIT_USER_NAME:?Missing GIT_USER_NAME secret}"
+          : "${GIT_USER_EMAIL:?Missing GIT_USER_EMAIL secret}"
+
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+
+          if [[ -n "$INPUT_COUNT" ]]; then
+            if ! [[ "$INPUT_COUNT" =~ ^[0-9]+$ ]] || (( INPUT_COUNT < 1 || INPUT_COUNT > 25 )); then
+              echo "Invalid count '$INPUT_COUNT' (must be 1-25)" >&2
+              exit 1
+            fi
+            total="$INPUT_COUNT"
+          else
+            total=$(shuf -i 10-20 -n 1)
+          fi
+
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            initial_wait=$(shuf -i 0-1800 -n 1)
+            echo "Scheduled run: waiting ${initial_wait}s before starting ${total} PRs"
+            sleep "$initial_wait"
+          else
+            echo "Manual run: creating ${total} PR(s)"
+          fi
+
+          for ((i = 1; i <= total; i++)); do
+            git checkout main
+            git pull origin main
+
+            current=0
+            if [[ -f counter.txt ]]; then
+              current=$(tr -d '[:space:]' < counter.txt)
+            fi
+            if ! [[ "$current" =~ ^[0-9]+$ ]]; then
+              echo "Unexpected counter.txt value: '$current'" >&2
+              exit 1
+            fi
+            next=$((current + 1))
+
+            branch="chore/counter-$(date -u +%Y%m%d-%H%M%S)-${i}"
+            git checkout -b "$branch"
+
+            printf '%s\n' "$next" > counter.txt
+            git add counter.txt
+            git commit -m "chore: update counter to ${next}"
+            git push -u origin "$branch"
+
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --title "chore: update counter to ${next}" \
+              --body "Automated daily counter update to ${next}."
+
+            # GitHub may take a moment after PR creation to mark the PR mergeable.
+            merged=false
+            for attempt in 1 2 3; do
+              sleep 4
+              if gh pr merge "$branch" --merge --delete-branch; then
+                merged=true
+                break
+              fi
+              echo "Merge attempt ${attempt} failed for ${branch}, retrying..."
+              sleep 5
+            done
+
+            if [[ "$merged" != "true" ]]; then
+              echo "Failed to merge ${branch}" >&2
+              exit 1
+            fi
+
+            git checkout main
+            git branch -D "$branch" || true
+            git pull origin main
+
+            if (( i < total )); then
+              if [[ "$EVENT_NAME" == "schedule" ]]; then
+                gap=$(shuf -i 60-240 -n 1)
+              else
+                gap=$(shuf -i 5-15 -n 1)
+              fi
+              echo "Completed PR ${i}/${total} (counter=${next}); sleeping ${gap}s"
+              sleep "$gap"
+            else
+              echo "Completed PR ${i}/${total} (counter=${next})"
+            fi
+          done
