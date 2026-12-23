@@ -16,8 +16,8 @@ GitHub Actions workflows that automatically create, merge (`--merge`), and clean
 
 | Path | Purpose |
 |---|---|
-| `.github/workflows/daily-pr.yml` | Daily counter PRs (`counter.txt`), 1–30/day on schedule (`04:15 UTC`) or manual `count` |
-| `.github/workflows/scratch-pr.yml` | Daily scratch PRs (`scratch/`), 1–30/day on schedule (`14:25 UTC`) or manual `count` |
+| `.github/workflows/daily-pr.yml` | Daily counter PRs (`counter.txt`), 1–13/day on schedule (`04:15 UTC`) or manual `count` |
+| `.github/workflows/scratch-pr.yml` | Daily scratch PRs (`scratch/`), 1–27/day on schedule (`14:25 UTC`) or manual `count` |
 | `counter.txt` | Integer counter updated by `daily-pr.yml` |
 | `scratch/` | Temporary `.txt` files added, updated, and deleted by `scratch-pr.yml` |
 
