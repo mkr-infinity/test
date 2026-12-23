@@ -2,8 +2,14 @@ name: Daily PR Automation
 
 on:
   schedule:
-    # Runs once daily at 04:15 UTC (09:45 IST); initial jitter randomizes exact start time.
-    - cron: "15 4 * * *"
+    # Different UTC trigger time per weekday; 0-60m initial jitter randomizes further.
+    - cron: "17 1 * * 0"  # Sun 06:47 IST
+    - cron: "43 6 * * 1"  # Mon 12:13 IST
+    - cron: "29 3 * * 2"  # Tue 08:59 IST
+    - cron: "11 9 * * 3"  # Wed 14:41 IST
+    - cron: "52 2 * * 4"  # Thu 08:22 IST
+    - cron: "37 5 * * 5"  # Fri 11:07 IST
+    - cron: "8 8 * * 6"   # Sat 13:38 IST
   workflow_dispatch:
     inputs:
       count:
@@ -55,7 +61,7 @@ jobs:
           fi
 
           if [[ "$EVENT_NAME" == "schedule" ]]; then
-            initial_wait=$(shuf -i 0-1800 -n 1)
+            initial_wait=$(shuf -i 0-3600 -n 1)
             echo "Scheduled run: waiting ${initial_wait}s before starting ${total} PRs"
             sleep "$initial_wait"
           else
