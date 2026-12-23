@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       count:
-        description: "Optional PR count override (>= 1). Leave empty for random 1-30."
+        description: "Optional PR count override (>= 1). Leave empty for random 1-13."
         required: false
         default: ""
 
@@ -51,7 +51,7 @@ jobs:
             fi
             total=$((10#$INPUT_COUNT))
           else
-            total=$(shuf -i 1-30 -n 1)
+            total=$(shuf -i 1-13 -n 1)
           fi
 
           if [[ "$EVENT_NAME" == "schedule" ]]; then
